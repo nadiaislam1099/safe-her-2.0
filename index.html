@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SafeHer</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#43308f">
+<style>
+:root{--bg:#f6f7fb;--card:#fff;--ink:#1c1b3a;--mute:#5d5c78;--line:#dcdcea;--brand:#43308f;--sos:#c8102e;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#121126;--card:#1d1b38;--ink:#f1f0fa;--mute:#b4b2d0;--line:#35325a;--brand:#b7a8ff;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,sans-serif}
+main{max-width:560px;margin:auto;padding:16px}
+header{display:flex;justify-content:space-between;align-items:center}
+h1{font-size:2rem;line-height:1.15;margin:20px 0 4px}h2{font-size:1.2rem;margin:36px 0 10px}
+p{color:var(--mute);margin:4px 0 10px}
+button,.btn,input,textarea{font:inherit;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:11px 14px}
+button,.btn{cursor:pointer;text-decoration:none;text-align:center;font-weight:600}
+input,textarea{width:100%;margin-bottom:8px}
+:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
+#sos{display:block;width:190px;height:190px;border-radius:50%;margin:22px auto;background:var(--sos);color:#fff;border:10px solid #c8102e44;background-clip:padding-box;font-size:2.4rem;font-weight:800}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}
+li{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line)}
+ul{list-style:none;padding:0}
+details{border-bottom:1px solid var(--line);padding:10px 0}summary{cursor:pointer;font-weight:600}
+#call{position:fixed;inset:0;background:#121126;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:space-around;z-index:9}
+#call[hidden]{display:none}
+</style>
+</head>
+<body>
+<main>
+<header><strong>SafeHer</strong><button id="exit">Quick exit</button></header>
+
+<h1>Get help fast</h1>
+<p>SOS opens a text to your trusted contacts with your location. You press send.</p>
+<button id="sos">SOS</button>
+<p id="status" role="status"></p>
+<div class="row">
+<a class="btn" href="tel:999">Call 999 (emergency)</a>
+<a class="btn" href="tel:109">Call 109 (women and children)</a>
+<a class="btn" href="tel:16263">Call 16263 (health)</a>
+</div>
+
+<h2>Trusted contacts</h2>
+<ul id="list"></ul>
+<form id="add">
+<input id="name" placeholder="Name" aria-label="Name" required>
+<input id="phone" type="tel" placeholder="Phone number" aria-label="Phone number" pattern="[0-9+ \-]{3,}" required>
+<button>Add contact</button>
+</form>
+
+<h2>Medical help</h2>
+<div class="row">
+<a class="btn" href="tel:999">Ambulance (999)</a>
+<a class="btn" href="tel:16263">Doctor advice (16263)</a>
+<a class="btn" target="_blank" rel="noopener" href="https://www.google.com/maps/search/pharmacy+near+me">Pharmacy</a>
+</div>
+<p>Save your own doctor or hospital:</p>
+<ul id="meds"></ul>
+<form id="addmed">
+<input name="n" placeholder="Doctor or hospital name" aria-label="Doctor or hospital name" required>
+<input name="p" type="tel" placeholder="Phone number" aria-label="Medical phone number" pattern="[0-9+ \-]{3,}" required>
+<button>Add medical contact</button>
+</form>
+
+<h2>Find a safe place nearby</h2>
+<div class="row">
+<a class="btn" target="_blank" rel="noopener" href="https://www.google.com/maps/search/police+station+near+me">Police station</a>
+<a class="btn" target="_blank" rel="noopener" href="https://www.google.com/maps/search/hospital+near+me">Hospital</a>
+</div>
+
+<h2>Need an excuse to leave?</h2>
+<p>Your phone screen will show a pretend call after 5 seconds.</p>
+<button id="fake">Start fake call</button>
+
+<h2>Record an incident</h2>
+<p>This is not sent to anyone automatically. Copy it and share it with police or someone you trust.</p>
+<textarea id="note" rows="4" placeholder="What happened, where and when?" aria-label="Incident details"></textarea>
+<button id="copy">Copy with date and time</button>
+
+<h2>Safety tips</h2>
+<details><summary>Outside</summary><p>Share your route with someone. Stay in lit, busy places. If followed, go into a shop and call for help.</p></details>
+<details><summary>Travelling</summary><p>Note the vehicle number and send it to a contact before you get in.</p></details>
+<details><summary>At home</summary><p>Check who is at the door before opening. Keep emergency numbers where you can reach them.</p></details>
+<details><summary>Online</summary><p>Use two-step verification, never share OTPs, and keep screenshots of threats.</p></details>
+</main>
+
+<div id="call" hidden>
+<div style="text-align:center"><h1>Maa</h1>Incoming call…</div>
+<button id="end">End call</button>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+let contacts = [];
+try { contacts = JSON.parse(localStorage.getItem('contacts')) || []; } catch {}
+
+function render() {
+  $('list').replaceChildren(...contacts.map((c, i) => {
+    const li = document.createElement('li');
+    const a = document.createElement('a');
+    a.className = 'btn'; a.href = 'tel:' + c.phone; a.textContent = 'Call ' + c.name;
+    const del = document.createElement('button');
+    del.textContent = 'Remove';
+    del.onclick = () => { contacts.splice(i, 1); save(); };
+    li.append(a, del);
+    return li;
+  }));
+}
+function save() {
+  try { localStorage.setItem('contacts', JSON.stringify(contacts)); } catch {}
+  render();
+}
+$('add').onsubmit = e => {
+  e.preventDefault();
+  contacts.push({ name: $('name').value.trim(), phone: $('phone').value.replace(/[ -]/g, '') });
+  e.target.reset(); save();
+};
+
+$('sos').onclick = () => {
+  if (!contacts.length) { $('status').textContent = 'Add a trusted contact below, or call 999 now.'; return; }
+  $('status').textContent = 'Getting your location…';
+  const send = where => {
+    const msg = 'I need help. Please call me. ' + where;
+    const to = contacts.map(c => c.phone).join(',');
+    const ios = /iPhone|iPad/.test(navigator.userAgent);
+    const url = (ios ? 'sms:/open?addresses=' + to + '&' : 'sms:' + to + '?') + 'body=' + encodeURIComponent(msg);
+    const link = document.createElement('a');
+    link.href = url; link.className = 'btn'; link.textContent = 'Open the message';
+    $('status').replaceChildren('Press send in your messaging app. ', link);
+    location.href = url;
+  };
+  if (!navigator.geolocation) return send('');
+  navigator.geolocation.getCurrentPosition(
+    p => send(`My location: https://maps.google.com/?q=${p.coords.latitude},${p.coords.longitude}`),
+    () => send('(Location unavailable)'),
+    { timeout: 6000, enableHighAccuracy: true });
+};
+
+$('exit').onclick = () => location.replace('https://www.google.com');
+$('fake').onclick = () => {
+  $('fake').textContent = 'Call coming in 5 seconds…';
+  setTimeout(() => {
+    $('call').hidden = false;
+    $('fake').textContent = 'Start fake call';
+    navigator.vibrate?.([600, 300, 600, 300, 600]);
+  }, 5000);
+};
+$('end').onclick = () => { $('call').hidden = true; navigator.vibrate?.(0); };
+
+$('copy').onclick = async () => {
+  if (!$('note').value.trim()) return $('note').focus();
+  try {
+    await navigator.clipboard.writeText(new Date().toLocaleString() + '\n' + $('note').value);
+    $('copy').textContent = 'Copied';
+  } catch { $('note').select(); $('copy').textContent = 'Select and copy the text'; }
+};
+let meds = [];
+try { meds = JSON.parse(localStorage.getItem('meds')) || []; } catch {}
+function renderMeds() {
+  $('meds').replaceChildren(...meds.map((c, i) => {
+    const li = document.createElement('li'), a = document.createElement('a'), del = document.createElement('button');
+    a.className = 'btn'; a.href = 'tel:' + c.phone; a.textContent = 'Call ' + c.name;
+    del.textContent = 'Remove';
+    del.onclick = () => { meds.splice(i, 1); saveMeds(); };
+    li.append(a, del); return li;
+  }));
+}
+function saveMeds() {
+  try { localStorage.setItem('meds', JSON.stringify(meds)); } catch {}
+  renderMeds();
+}
+$('addmed').onsubmit = e => {
+  e.preventDefault();
+  const f = e.target.elements;
+  meds.push({ name: f.n.value.trim(), phone: f.p.value.replace(/[ -]/g, '') });
+  e.target.reset(); saveMeds();
+};
+render(); renderMeds();
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body>
+</html>
